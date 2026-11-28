@@ -13,7 +13,7 @@ def wait(c,jid):
 
 def test_full_production(monkeypatch):
  monkeypatch.delenv('RUNWAY_API_KEY',raising=False)
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'QA production','aspect':'16:9','budget':0}).json(); base='/api/projects/'+p['id']; s=p['scenes'][0]; sc=base+'/scenes/'+s['id']
   assert c.post(base+'/export').status_code==409
   assert c.post(sc+'/approve',json={'approved':True}).status_code==409
@@ -43,15 +43,15 @@ def test_full_production(monkeypatch):
   assert c.post(sc2+'/generate',json={'engine':'runway'}).status_code==409
 
 def test_restart_persistence():
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Persist me','template':'story'}).json(); assert len(p['scenes'])==3
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   assert any(x['id']==p['id'] for x in c.get('/api/state').json()['projects'])
 
 def test_director_factory_and_soundtrack(monkeypatch):
  import wave, struct, math
  monkeypatch.delenv('RUNWAY_API_KEY',raising=False)
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Director test','aspect':'1:1'}).json();base='/api/projects/'+p['id']
   brief={'idea':'A dog finds a hidden garden','runtime':7,'count':3,'format':'story','narration':True}
   assert c.post(base+'/director',json={'brief':dict(brief,runtime=6,count=6),'mode':'replace'}).status_code==400
@@ -86,7 +86,7 @@ def test_director_factory_and_soundtrack(monkeypatch):
 
 def test_atomic_batch(monkeypatch):
  monkeypatch.setenv('RUNWAY_API_KEY','fake');monkeypatch.setenv('RUNWAY_CENTS_PER_SECOND','10')
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Budget transaction','aspect':'9:16','budget':50,'template':'story'}).json();base='/api/projects/'+p['id']
   r=c.post(base+'/batch',json={'engine':'runway','confirm_paid':True});assert r.status_code==409,r.text
   assert not [j for j in c.get('/api/state').json()['jobs'] if j['project']==p['id']]
@@ -120,7 +120,7 @@ def test_timeline_import_trim_dissolve_captions_and_qa(tmp_path):
  import timeline
  source=tmp_path/'source.mp4'
  app.ff('-f','lavfi','-i','testsrc2=size=320x240:rate=24','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','3','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',source)
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Timeline test','aspect':'1:1'}).json();base='/api/projects/'+p['id'];ids=[p['scenes'][0]['id'],c.post(base+'/scenes').json()['id']]
   for i,sid in enumerate(ids):
    sc=base+'/scenes/'+sid
@@ -164,7 +164,7 @@ def test_timeline_math_and_stale_take():
 
 def test_router_policy_and_stale_plan(monkeypatch):
  monkeypatch.setenv('RUNWAY_API_KEY','fake');monkeypatch.setenv('RUNWAY_CENTS_PER_SECOND','10')
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Router test','template':'story','budget':55}).json();base='/api/projects/'+p['id']+'/route'
   policy={'mode':'cinema','allow_paid':True,'allow_draft':True}
   r=c.post(base+'/preview',json=policy).json();assert r['cost']==50 and [x['engine'] for x in r['scenes']]==['runway','local','local'];assert not r['blocked']
@@ -177,7 +177,7 @@ def test_router_policy_and_stale_plan(monkeypatch):
 
 def test_portable_roundtrip_and_traversal():
  import zipfile
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Portable','budget':123}).json();base='/api/projects/'+p['id'];s=p['scenes'][0];sc=base+'/scenes/'+s['id']
   b=io.BytesIO();Image.new('RGB',(120,80),'blue').save(b,'PNG');im=c.post('/api/upload',files={'file':('ref.png',b.getvalue())}).json()['name']
   c.put(sc,json={'title':'A clip','prompt':'blue sky','narration':'hi','duration':2,'image':im});j=wait(c,c.post(sc+'/generate',json={'engine':'local'}).json()['id']);assert j['status']=='done';c.post(sc+'/approve',json={'approved':True})
@@ -191,7 +191,7 @@ def test_portable_roundtrip_and_traversal():
 
 def test_mission_control_end_to_end():
  import hashlib
- with TestClient(app.app) as c:
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
   p=c.post('/api/projects',json={'title':'Mission control','aspect':'16:9','budget':0}).json()
   base='/api/projects/'+p['id']; sc=base+'/scenes/'+p['scenes'][0]['id']
   policy={'engine':'local','max_attempts':1}
@@ -238,3 +238,45 @@ def test_mission_retry_limit_and_protection():
  assert mission_plan(p,[job],policy,caps,None)['counts']['repairable']==1
  job['status']='running'
  assert mission_plan(p,[job],policy,caps,None)['counts']['rendering']==1
+
+
+def test_creative_dna_and_local_security():
+ with TestClient(app.app,base_url='http://127.0.0.1') as c:
+  assert c.get('/api/state',headers={'Host':'attacker.example'}).status_code==403
+  assert c.get('/api/state',headers={'Sec-Fetch-Site':'cross-site'}).status_code==403
+  assert c.get('/api/state',headers={'Origin':'https://attacker.example'}).status_code==403
+  assert c.get('/api/state').headers['cache-control']=='no-store'
+  p=c.post('/api/projects',json={'title':'Creative rules','template':'story'}).json()
+  base='/api/projects/'+p['id']; sid=p['scenes'][0]['id']
+  sc=base+'/scenes/'+sid
+  assert c.post(sc+'/generate',json={'engine':'runway'}).status_code==409
+  char=p['characters'][0]['id']
+  assert c.post(sc+'/cast',json={'ids':[char]}).status_code==200
+  r=c.put(base+'/dna',json={'world':'Blue garden','visual_style':'Crayon'});assert r.status_code==200,r.text
+  old=r.json()['token']
+  r=c.put(base+'/dna',json={'world':'Green garden','visual_style':'Crayon'});assert r.status_code==200,r.text
+  assert c.post(base+'/dna/apply',json={'token':old}).status_code==409
+  r=c.post(base+'/dna/apply',json={'token':r.json()['token']});assert r.status_code==200,r.text
+  assert r.json()['applied']==3
+  assert c.post(base+'/dna/apply',json={'token':r.json()['report']['token']}).json()['applied']==0
+  state=next(x for x in c.get('/api/state').json()['projects'] if x['id']==p['id'])
+  prompt=state['scenes'][0]['prompt']
+  assert prompt.count('CREATIVE DNA:')==1 and prompt.count('CAST CONTINUITY:')==1
+  assert 'Green garden' in prompt and 'Blue garden' not in prompt
+  assert prompt.endswith(state['scenes'][0]['cast_suffix'])
+  package=c.get(base+'/package');assert package.status_code==200
+  imported=c.post('/api/packages/import',files={'file':('project.zip',package.content,'application/zip')})
+  assert imported.status_code==200,imported.text
+  assert imported.json()['creative_dna']['world']=='Green garden'
+
+
+def test_dna_protected_and_active():
+ from creative_dna import plan
+ p={'id':'p','creative_dna':{'world':'Garden'},'scenes':[
+ {'id':'a','title':'Approved','prompt':'old','approved':True,'clip':'x'},
+ {'id':'b','title':'Rendering','prompt':'old','approved':False,'clip':None},
+ {'id':'c','title':'Eligible','prompt':'old','approved':False,'clip':'y'}]}
+ jobs=[{'project':'p','scene':'b','status':'running'}]
+ result=plan(p,jobs)
+ assert [x['status'] for x in result['scenes']]==['protected','active','apply']
+ assert result['scenes'][2]['invalidates_clip']

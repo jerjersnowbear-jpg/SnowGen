@@ -241,13 +241,22 @@ def worker():
 @asynccontextmanager
 async def life(app):
  init(); STOP.clear(); th=threading.Thread(target=worker,daemon=True); th.start(); yield; STOP.set(); th.join(timeout=1)
-app=FastAPI(title='SnowGen Studio',version='0.5.0',lifespan=life)
+app=FastAPI(title='SnowGen Studio',version='0.6.0',lifespan=life)
 @app.middleware('http')
 async def local_guard(req:Request,call_next):
- if req.method not in ('GET','HEAD','OPTIONS'):
-  origin=req.headers.get('origin'); host=req.headers.get('host')
-  if origin and origin not in (f'http://{host}',f'https://{host}'): return JSONResponse({'detail':'Cross-origin request blocked'},403)
- return await call_next(req)
+ # Local-only application: reject DNS rebinding and cross-site reads as well as writes.
+ host=req.headers.get('host','').lower()
+ if not re.fullmatch(r'(localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?',host):
+  return JSONResponse({'detail':'Local host required'},403)
+ origin=req.headers.get('origin')
+ if req.headers.get('sec-fetch-site')=='cross-site' or (origin and origin not in (f'http://{host}',f'https://{host}')):
+  return JSONResponse({'detail':'Cross-origin request blocked'},403)
+ response=await call_next(req)
+ response.headers['X-Content-Type-Options']='nosniff'
+ response.headers['X-Frame-Options']='DENY'
+ response.headers['Referrer-Policy']='no-referrer'
+ if req.url.path.startswith(('/api/','/media/')): response.headers['Cache-Control']='no-store'
+ return response
 class NewProject(BaseModel):
  title:str=Field(min_length=1,max_length=100); aspect:str='9:16'; budget:int=Field(default=0,ge=0,le=10000000); template:str='blank'
 class SceneEdit(BaseModel):
@@ -255,7 +264,9 @@ class SceneEdit(BaseModel):
 class Character(BaseModel):
  name:str=Field(min_length=1,max_length=100); description:str=Field(max_length=3000); image:str|None=None
 class Budget(BaseModel): budget:int=Field(ge=0,le=10000000)
-class Generate(BaseModel): engine:str='local'
+class Generate(BaseModel):
+ engine:str='local'
+ confirm_paid:bool=False
 class Approval(BaseModel): approved:bool
 class Move(BaseModel): delta:int=Field(ge=-1,le=1)
 @app.get('/api/state')
@@ -302,6 +313,7 @@ def move(pid:str,sid:str,m:Move):
 @app.post('/api/projects/{pid}/scenes/{sid}/generate')
 def generate(pid:str,sid:str,g:Generate):
  if g.engine=='export': raise HTTPException(400,'Invalid scene engine')
+ if g.engine=='runway' and not g.confirm_paid: raise HTTPException(409,'Explicit paid generation confirmation required')
  with LOCK,db() as c:
   p=get('projects',pid,c); s=find_scene(p,sid); return queue(c,p,s,g.engine)
 @app.post('/api/projects/{pid}/scenes/{sid}/approve')
@@ -354,6 +366,8 @@ from control import register as register_control
 register_control(app, globals())
 from mission import register as register_mission
 register_mission(app, globals())
+from creative_dna import register as register_dna
+register_dna(app, globals())
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 @app.get('/')
 def home(): return FileResponse(ROOT/'static/index.html')

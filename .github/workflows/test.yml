@@ -16,3 +16,4 @@ jobs:
       - run: node --check static/timeline.js
       - run: node --check static/control.js
       - run: node --check static/mission.js
+      - run: node --check static/dna.js
