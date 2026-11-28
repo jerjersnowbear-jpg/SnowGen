@@ -1,0 +1,17 @@
+name: SnowGen tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      - run: node --check static/app.js
+      - run: node --check static/plus.js
+      - run: node --check static/timeline.js
+      - run: node --check static/control.js
