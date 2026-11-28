@@ -1,4 +1,4 @@
-# SnowGen Studio 0.5.0
+# SnowGen Studio 0.6.0
 
 Local-first video production workspace. This is a working single-user MVP, not a hosted multi-tenant SaaS or a full Everygen replacement.
 
@@ -141,3 +141,6 @@ Open **Mission Control** in the sidebar. Inspect your existing storyboard and se
 The provenance download records SHA-256 hashes of current clips and the export and links matching generation jobs when known. Imported footage has unknown origin. This unsigned manifest is not a copyright or authenticity certification. Infrastructure, including externally hosted ComfyUI, may still incur costs.
 
 Run the regression suite with `python -m pytest -q`. Mission Control tests cover stale-plan rejection, bounded repairs, approval gates, MP4 export, and file hashes.
+
+## Creative DNA and local security (v0.6.0)
+Save project-level world, visual style, continuity and restriction rules. Preview the impact and explicitly apply them to eligible scenes. Existing approved clips and active jobs are protected; applying rules invalidates affected unapproved clips and trims. Rules and their applied prompt suffix travel with portable project packages. This is prompt-based continuity, not visual identity verification. The local server rejects non-loopback Host headers and cross-site requests, disables caching for project/media routes, and requires explicit API confirmation for single-scene Runway requests. Do not expose this single-user server on a public network. Open http://127.0.0.1:8000 or localhost instead. No multiuser authentication is provided.

@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, ValidationError
 import timeline
+from creative_dna import CreativeDNA
 
 class Route(BaseModel):
     mode: Literal['draft','local_ai','cinema']='local_ai'
@@ -26,6 +27,7 @@ class PortableScene(BaseModel):
     voice: bool=False
     cast: list[str]=Field(default_factory=list,max_length=120)
     cast_suffix: str=Field(default='',max_length=4000)
+    dna_suffix: str=Field(default='',max_length=4000)
     timeline_edit: timeline.Edit|None=None
 
 class PortableCharacter(BaseModel):
@@ -44,6 +46,7 @@ class PortableProject(BaseModel):
     aspect: Literal['9:16','16:9','1:1']
     scenes: list[PortableScene]=Field(max_length=120)
     characters: list[PortableCharacter]=Field(max_length=120)
+    creative_dna: CreativeDNA|None=None
     audio_mix: PortableMix|None=None
     timeline_settings: timeline.Settings|None=None
 
@@ -109,7 +112,7 @@ def register(app,a):
                     name,total,free=line.rsplit(',',2);gpu.append(dict(name=name.strip(),total_mib=int(total),free_mib=int(free)))
             except (OSError,subprocess.SubprocessError,ValueError):pass
         usage=shutil.disk_usage(a['DATA'])
-        return {'tools':tools,'nvidia_gpus':gpu,'gpu_note':'NVIDIA only; no detected device does not prove absence of other GPUs.','cpu_threads':os.cpu_count(),'free_bytes':usage.free,'engines':a['caps'](),'version':'0.5.0'}
+        return {'tools':tools,'nvidia_gpus':gpu,'gpu_note':'NVIDIA only; no detected device does not prove absence of other GPUs.','cpu_threads':os.cpu_count(),'free_bytes':usage.free,'engines':a['caps'](),'version':'0.6.0'}
     @app.get('/api/projects/{pid}/package')
     def package(pid:str):
         with lock,db() as c:
