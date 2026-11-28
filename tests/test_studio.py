@@ -187,3 +187,54 @@ def test_portable_roundtrip_and_traversal():
   bad=io.BytesIO()
   with zipfile.ZipFile(bad,'w') as z:z.writestr('project.json','{}');z.writestr('../evil','x')
   assert c.post('/api/packages/import',files={'file':('bad.zip',bad.getvalue())}).status_code==400
+
+
+def test_mission_control_end_to_end():
+ import hashlib
+ with TestClient(app.app) as c:
+  p=c.post('/api/projects',json={'title':'Mission control','aspect':'16:9','budget':0}).json()
+  base='/api/projects/'+p['id']; sc=base+'/scenes/'+p['scenes'][0]['id']
+  policy={'engine':'local','max_attempts':1}
+  preview=c.post(base+'/mission/preview',json=policy).json()
+  assert preview['counts']['repairable']==1
+  assert c.post(base+'/mission/advance',json={**policy,'token':'stale'}).status_code==409
+  r=c.put(sc,json={'title':'Mission hook','prompt':'A blue sky','narration':'Hello','duration':2})
+  assert r.status_code==200,r.text
+  assert c.post(base+'/mission/advance',json={**policy,'token':preview['token']}).status_code==409
+  preview=c.post(base+'/mission/preview',json=policy).json()
+  r=c.post(base+'/mission/advance',json={**policy,'token':preview['token']})
+  assert r.status_code==200,r.text
+  j=wait(c,r.json()['jobs'][0]);assert j['status']=='done',j
+  assert j['mission_repair'] and j['cost']==0
+  preview=c.post(base+'/mission/preview',json=policy).json()
+  assert preview['counts']['human_review']==1 and not preview['ready_to_export']
+  assert c.post(base+'/mission/advance',json={**policy,'token':preview['token']}).json()['jobs']==[]
+  assert c.post(sc+'/approve',json={'approved':True}).status_code==200
+  preview=c.post(base+'/mission/preview',json=policy).json()
+  assert preview['ready_to_export']
+  r=c.post(base+'/mission/advance',json={**policy,'token':preview['token']})
+  assert r.status_code==200,r.text
+  export=wait(c,r.json()['jobs'][0]);assert export['status']=='done',export
+  receipt=c.get(base+'/mission/provenance').json()
+  assert receipt['scene_records'][0]['source']=='local'
+  assert receipt['scene_records'][0]['sha256']==hashlib.sha256((app.MEDIA/j['output']).read_bytes()).hexdigest()
+  assert receipt['export']['sha256']==hashlib.sha256((app.MEDIA/export['output']).read_bytes()).hexdigest()
+  assert len(receipt['manifest_sha256'])==64
+
+
+def test_mission_retry_limit_and_protection():
+ from mission import mission_plan, MissionPolicy
+ p={'id':'project','aspect':'16:9','scenes':[{'id':'a','title':'A','revision':2,'duration':3,'clip':None,'approved':False,'prompt':'x','image':None}]}
+ job={'project':'project','scene':'a','snapshot':{'revision':2},'status':'failed','engine':'local','mission_repair':True}
+ policy=MissionPolicy(max_attempts=1)
+ caps={'local':True}
+ assert mission_plan(p,[job],policy,caps,None)['counts']['retry_limit']==1
+ job['status']='canceled'
+ assert mission_plan(p,[job],policy,caps,None)['counts']['repairable']==1
+ job['status']='failed'
+ p['scenes'][0]['approved']=True
+ assert mission_plan(p,[job],policy,caps,None)['counts']['review_required']==1
+ p['scenes'][0]['approved']=False;p['scenes'][0]['revision']=3
+ assert mission_plan(p,[job],policy,caps,None)['counts']['repairable']==1
+ job['status']='running'
+ assert mission_plan(p,[job],policy,caps,None)['counts']['rendering']==1

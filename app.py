@@ -241,7 +241,7 @@ def worker():
 @asynccontextmanager
 async def life(app):
  init(); STOP.clear(); th=threading.Thread(target=worker,daemon=True); th.start(); yield; STOP.set(); th.join(timeout=1)
-app=FastAPI(title='SnowGen Studio',version='0.4.0',lifespan=life)
+app=FastAPI(title='SnowGen Studio',version='0.5.0',lifespan=life)
 @app.middleware('http')
 async def local_guard(req:Request,call_next):
  if req.method not in ('GET','HEAD','OPTIONS'):
@@ -352,6 +352,8 @@ register(app, globals())
 timeline.register(app, globals())
 from control import register as register_control
 register_control(app, globals())
+from mission import register as register_mission
+register_mission(app, globals())
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 @app.get('/')
 def home(): return FileResponse(ROOT/'static/index.html')
