@@ -229,6 +229,9 @@ def test_mission_retry_limit_and_protection():
  policy=MissionPolicy(max_attempts=1)
  caps={'local':True}
  assert mission_plan(p,[job],policy,caps,None)['counts']['retry_limit']==1
+ job['status']='canceled'
+ assert mission_plan(p,[job],policy,caps,None)['counts']['repairable']==1
+ job['status']='failed'
  p['scenes'][0]['approved']=True
  assert mission_plan(p,[job],policy,caps,None)['counts']['review_required']==1
  p['scenes'][0]['approved']=False;p['scenes'][0]['revision']=3

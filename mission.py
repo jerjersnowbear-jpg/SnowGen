@@ -59,7 +59,7 @@ def mission_plan(project, jobs, policy, caps, resolve, probe=timeline.probe):
     for s in project['scenes']:
         sj = [j for j in relevant if j.get('scene') == s['id']]
         attempts = sum(bool(j.get('mission_repair')) and (j.get('snapshot') or {}).get('revision') == s['revision']
-                       and j['status'] != 'cancelled' for j in sj)
+                       and j['status'] != 'canceled' for j in sj)
         active = any(j['status'] in ('queued', 'running') for j in sj)
         issues = [] if active else inspect_clip(s, project['aspect'], resolve, probe)
         reason = ''
