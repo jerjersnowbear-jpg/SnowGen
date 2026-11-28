@@ -109,7 +109,7 @@ def register(app,a):
                     name,total,free=line.rsplit(',',2);gpu.append(dict(name=name.strip(),total_mib=int(total),free_mib=int(free)))
             except (OSError,subprocess.SubprocessError,ValueError):pass
         usage=shutil.disk_usage(a['DATA'])
-        return {'tools':tools,'nvidia_gpus':gpu,'gpu_note':'NVIDIA only; no detected device does not prove absence of other GPUs.','cpu_threads':os.cpu_count(),'free_bytes':usage.free,'engines':a['caps'](),'version':'0.4.0'}
+        return {'tools':tools,'nvidia_gpus':gpu,'gpu_note':'NVIDIA only; no detected device does not prove absence of other GPUs.','cpu_threads':os.cpu_count(),'free_bytes':usage.free,'engines':a['caps'](),'version':'0.5.0'}
     @app.get('/api/projects/{pid}/package')
     def package(pid:str):
         with lock,db() as c:

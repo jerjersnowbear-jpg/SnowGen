@@ -1,4 +1,4 @@
-# SnowGen Studio 0.4.0
+# SnowGen Studio 0.5.0
 
 Local-first video production workspace. This is a working single-user MVP, not a hosted multi-tenant SaaS or a full Everygen replacement.
 
@@ -133,3 +133,11 @@ Use Router & portability to preview a deterministic per-scene engine plan. Cinem
 Download a project package (up to 300 MB referenced media) and import it as a new project. The archive contains the active storyboard, cast, current scene clips, images, trims and soundtrack. It excludes previous takes, billing history, credentials and final exports. Imported IDs are regenerated, budgets reset to zero and all clips require reapproval. Full workspace backup remains a copy of the data directory with the server stopped. Only import packages from sources you trust.
 
 Diagnostics report installed command-line tools, free disk space, CPU thread count and NVIDIA GPU information if nvidia-smi is present. No GPU detection for AMD or Intel, no performance benchmark, no external service probe.
+
+
+## Mission Control (v0.5.0)
+Open **Mission Control** in the sidebar. Inspect your existing storyboard and select draft motion or a configured ComfyUI video workflow. The inspection checks clip existence, video streams, aspect ratio and duration. Advance queues only missing or technically defective unapproved clips, with a configurable 1–3 attempt limit per scene revision. Active jobs and approved clips are protected. No paid provider is selected automatically. Once every scene is technically valid and manually approved, Advance queues the existing export pipeline. Reinspect after each batch. Stale previews are rejected; queue changes are transactional. Creative quality, identity, motion aesthetics and factual correctness still require human review. This is a supervised production loop, not a background agent.
+
+The provenance download records SHA-256 hashes of current clips and the export and links matching generation jobs when known. Imported footage has unknown origin. This unsigned manifest is not a copyright or authenticity certification. Infrastructure, including externally hosted ComfyUI, may still incur costs.
+
+Run the regression suite with `python -m pytest -q`. Mission Control tests cover stale-plan rejection, bounded repairs, approval gates, MP4 export, and file hashes.
