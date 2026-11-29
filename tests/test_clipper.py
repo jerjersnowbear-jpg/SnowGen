@@ -1,7 +1,6 @@
 import subprocess
 import pytest
 from fastapi.testclient import TestClient
-import app
 from clipper import validate_range, video_filter, probe
 
 @pytest.mark.parametrize("start,end", [(0,0),(0,91),(-1,5),(float("nan"),5),(1,float("inf"))])
@@ -13,7 +12,12 @@ def test_filters():
     assert "crop=720:1280" in video_filter("9:16","fill")
     assert "pad=1280:720" in video_filter("16:9","fit")
 
-def test_real_clip(tmp_path):
+def test_real_clip(tmp_path, monkeypatch):
+    import app
+    media=tmp_path/'media';media.mkdir()
+    monkeypatch.setattr(app,'DATA',tmp_path)
+    monkeypatch.setattr(app,'MEDIA',media)
+    monkeypatch.setattr(app,'DB',tmp_path/'studio.db')
     src=tmp_path/"source.mp4"
     subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=blue:s=320x240:r=24:d=4",
                     "-f","lavfi","-i","sine=frequency=440:duration=4","-c:v","libx264","-c:a","aac",
