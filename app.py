@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 ROOT=Path(__file__).parent; DATA=Path(os.environ.get('SNOWGEN_DATA', ROOT/'data')).resolve(); DATA.mkdir(parents=True,exist_ok=True)
-MEDIA=DATA/'media'; MEDIA.mkdir(exist_ok=True); LOCK=threading.RLock(); DB=DATA/'studio.db'; STOP=threading.Event()
+MEDIA=DATA/'media'; MEDIA.mkdir(exist_ok=True); LOCK=threading.RLock(); DB=DATA/'studio.db'; STOP=threading.Event(); WORKER=None
 
 def uid(): return uuid.uuid4().hex
 
@@ -25,7 +25,11 @@ def init():
  with db() as c:
   c.executescript('CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL);')
   for j in all_rows('jobs',c):
-   if j['status']=='running': j.update(status='failed',error='Interrupted. Provider may have billed; verify before retrying.'); put('jobs',j,c)
+   if j['status']=='running':
+    paid=j.get('billable',False) or j.get('engine')=='runway'
+    j.update(status='failed',recovery='billing_uncertain' if paid else 'interrupted',
+             error='Interrupted. Provider may have billed; verify before retrying.' if paid else 'Interrupted before completion. Review and regenerate if needed.')
+    put('jobs',j,c)
 
 def all_rows(table,c): return [json.loads(r['data']) for r in c.execute(f'SELECT data FROM {table} ORDER BY rowid DESC')]
 def put(table,obj,c): c.execute(f'INSERT INTO {table} VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',(obj['id'],json.dumps(obj)))
@@ -240,7 +244,16 @@ def worker():
 
 @asynccontextmanager
 async def life(app):
- init(); STOP.clear(); th=threading.Thread(target=worker,daemon=True); th.start(); yield; STOP.set(); th.join(timeout=1)
+ global WORKER
+ # Never clear a stop signal while an earlier worker can still write to this database.
+ if WORKER is not None and WORKER.is_alive():
+  raise RuntimeError('Previous rendering worker is still shutting down.')
+ init(); STOP.clear()
+ WORKER=threading.Thread(target=worker,daemon=True); WORKER.start()
+ try:
+  yield
+ finally:
+  STOP.set(); WORKER.join(timeout=1)
 app=FastAPI(title='SnowGen Studio',version='0.6.0',lifespan=life)
 @app.middleware('http')
 async def local_guard(req:Request,call_next):
