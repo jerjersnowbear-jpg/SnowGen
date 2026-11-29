@@ -280,3 +280,46 @@ def test_dna_protected_and_active():
  result=plan(p,jobs)
  assert [x['status'] for x in result['scenes']]==['protected','active','apply']
  assert result['scenes'][2]['invalidates_clip']
+
+
+def test_interrupted_job_recovery_is_idempotent(monkeypatch,tmp_path):
+ monkeypatch.setattr(app,'DB',tmp_path/'recovery.db')
+ app.init()
+ p=app.project('Recovery drill','16:9',1000,'blank')
+ s=p['scenes'][0]
+ def job(engine,status,cost=0):
+  return dict(id=app.uid(),project=p['id'],scene=s['id'],engine=engine,status=status,
+              cost=cost,billable=engine=='runway',snapshot=s.copy(),output=None,error=None)
+ paid=job('runway','running',125)
+ local=job('local','running')
+ queued=job('local','queued')
+ done=job('runway','done',75)
+ with app.db() as c:
+  app.put('projects',p,c)
+  for j in (paid,local,queued,done): app.put('jobs',j,c)
+ app.init()
+ with app.db() as c:
+  recovered={j['id']:j for j in app.all_rows('jobs',c)}
+  assert recovered[paid['id']]['recovery']=='billing_uncertain'
+  assert recovered[local['id']]['recovery']=='interrupted'
+  assert recovered[paid['id']]['status']==recovered[local['id']]['status']=='failed'
+  assert recovered[queued['id']]==queued and recovered[done['id']]==done
+  assert app.totals(p['id'],c)==200
+  assert app.get('projects',p['id'],c)==p
+ app.init()
+ with app.db() as c:
+  assert {j['id']:j for j in app.all_rows('jobs',c)}==recovered
+
+
+def test_restart_refuses_overlapping_worker(monkeypatch):
+ import asyncio
+ class BusyWorker:
+  def is_alive(self): return True
+ monkeypatch.setattr(app,'WORKER',BusyWorker())
+ async def attempt():
+  try:
+   async with app.life(app.app):
+    raise AssertionError('Overlapping worker was started')
+  except RuntimeError as exc:
+   assert 'still shutting down' in str(exc)
+ asyncio.run(attempt())
