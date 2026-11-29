@@ -147,7 +147,7 @@ def build_package(project, options, *, font, wrap, media_path):
         "presentation.pptx": make_deck(project, options),
         "cover.png": make_graphic(project, font, wrap),
         "social-draft.txt": (title+"\n\n"+narration[:1000]+"\n\nDraft: review accuracy and rights before publishing.").encode(),
-        "references.txt": ("User-supplied APA-style metadata; not verified.\n\n"+"\n".join(source_lines(options))).encode(),
+        "references.txt": ("User-supplied APA-style metadata; unverified.\n\n"+"\n".join(source_lines(options))).encode(),
         "references.json": json.dumps([s.model_dump() for s in options.sources], ensure_ascii=False, indent=2).encode(),
         "quality-report.json": json.dumps(report, indent=2).encode(),
     }
