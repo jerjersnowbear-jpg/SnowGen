@@ -151,3 +151,7 @@ Stop all SnowGen processes before backup or restore. From the repository directo
 
 ## Creative Suite (cross-media package preview)
 Open Creative Suite from the sidebar, choose an existing 1–24-scene project, and export a ZIP containing a native editable PPTX, PNG cover, full storyboard/script, social copy draft, user-provided reference metadata, quality warnings and SHA-256 manifest. Optional eSpeak NG narration and a previously approved MP4 (80 MB limit) are supported. This is an offline export, not generative image or video AI, automatic source verification, full APA 7 formatting, a voice-cloning system or a multi-provider gateway. Existing Studio engine routing is unchanged. Draft content remains unverified and should be reviewed before publication. No provider requests or cloud charges are initiated by this export. Install updated requirements before starting.
+
+### Clipper Studio (local)
+
+Open **Clipper Studio** in the sidebar. Select an MP4 you have rights to use, mark a 1–90 second interval, select 9:16, 16:9 or 1:1 with fit or center crop, then render and download. Limits: 200 MB, two hours, one active clipping render per process. FFmpeg and FFprobe required. No API credits, cloud transfer or automatic publishing. Source and output are temporary; download before closing the page. This is manual clipping, not AI highlight ranking or transcription. Use only on the local single-user server. Regression tests exercise actual FFmpeg extraction and invalid inputs.

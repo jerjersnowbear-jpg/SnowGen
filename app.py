@@ -383,6 +383,8 @@ from creative_dna import register as register_dna
 register_dna(app, globals())
 from creative_suite import register as register_suite
 register_suite(app, globals())
+from clipper import register as register_clipper
+register_clipper(app)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 @app.get('/')
 def home(): return FileResponse(ROOT/'static/index.html')
