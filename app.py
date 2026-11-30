@@ -381,6 +381,8 @@ from mission import register as register_mission
 register_mission(app, globals())
 from creative_dna import register as register_dna
 register_dna(app, globals())
+from creative_suite import register as register_suite
+register_suite(app, globals())
 from clipper import register as register_clipper
 register_clipper(app)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
